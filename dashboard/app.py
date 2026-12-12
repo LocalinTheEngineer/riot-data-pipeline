@@ -9,6 +9,7 @@ import streamlit as st
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from dashboard.ddragon import fetch_champion_index, lookup  # noqa: E402
+from dashboard.health import STATUS_LABELS, duration_minutes, run_state  # noqa: E402
 from dashboard.filters import PATCH_SQL, ROLE_LABELS, TIERS, build_where, patch_sort_key  # noqa: E402
 from src.config import DATABASE_URL  # noqa: E402
 
@@ -336,8 +337,96 @@ with tab_detail:
 
 # ---------------------------------------------------------------- pipeline
 with tab_pipeline:
-    st.dataframe(
-        query("SELECT * FROM pipeline_runs ORDER BY id DESC LIMIT 20"),
-        hide_index=True,
-        width="stretch",
+    runs = query(
+        """
+        SELECT id, started_at, finished_at, status, matches_fetched, error
+        FROM pipeline_runs ORDER BY id DESC LIMIT 50
+        """
     )
+    if runs.empty:
+        st.info("The pipeline has not run yet.")
+    else:
+        now = pd.Timestamp.now(tz="UTC")
+        runs["state"] = [
+            run_state(r.status, r.started_at, None if pd.isna(r.finished_at) else r.finished_at, now)
+            for r in runs.itertuples()
+        ]
+        runs["minutes"] = [
+            duration_minutes(r.started_at, None if pd.isna(r.finished_at) else r.finished_at)
+            for r in runs.itertuples()
+        ]
+        recent = runs.head(30)
+        ok = recent[recent["state"] == "success"]
+
+        week = query(
+            """
+            SELECT count(*) AS n FROM raw.matches
+            WHERE ingested_at > now() - interval '7 days'
+            """
+        )["n"].iloc[0]
+
+        h = st.columns(4)
+        h[0].metric(
+            "Success rate",
+            f"{len(ok) * 100 / len(recent):.0f}%",
+            help=f"Last {len(recent)} runs",
+            border=True,
+        )
+        h[1].metric(
+            "Avg run time",
+            f"{ok['minutes'].mean():.0f} min" if not ok.empty else "n/a",
+            border=True,
+        )
+        h[2].metric("Matches, last 7 days", f"{int(week):,}", border=True)
+        h[3].metric(
+            "Problem runs",
+            int((recent["state"].isin(["failed", "interrupted"])).sum()),
+            help="Failed or interrupted in the last 30 runs",
+            border=True,
+        )
+
+        daily = query(
+            """
+            SELECT date_trunc('day', ingested_at AT TIME ZONE 'Europe/Istanbul')::date AS day,
+                   count(*) AS matches
+            FROM raw.matches
+            WHERE ingested_at > now() - interval '30 days'
+            GROUP BY 1 ORDER BY 1
+            """
+        )
+        daily["label"] = pd.to_datetime(daily["day"]).dt.strftime("%d %b")
+        st.markdown("**Matches collected per day**")
+        st.altair_chart(
+            alt.Chart(daily)
+            .mark_bar(color=ACCENT, cornerRadiusEnd=4, width=alt.RelativeBandSize(0.7))
+            .encode(
+                x=alt.X("label:O", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("matches:Q", title="Matches"),
+                tooltip=[
+                    alt.Tooltip("label:O", title="Day"),
+                    alt.Tooltip("matches:Q", title="Matches", format=",d"),
+                ],
+            )
+            .properties(height=240),
+            width="stretch",
+        )
+
+        st.markdown("**Run history**")
+        table = runs.assign(
+            status_label=runs["state"].map(STATUS_LABELS),
+            started=runs["started_at"].dt.tz_convert("Europe/Istanbul").dt.tz_localize(None),
+        )
+        st.dataframe(
+            table,
+            hide_index=True,
+            width="stretch",
+            column_order=["id", "status_label", "started", "minutes", "matches_fetched", "error"],
+            column_config={
+                "id": st.column_config.NumberColumn("Run", format="%d"),
+                "status_label": "Status",
+                "started": st.column_config.DatetimeColumn("Started", format="DD MMM HH:mm"),
+                "minutes": st.column_config.NumberColumn("Minutes", format="%.1f"),
+                "matches_fetched": st.column_config.NumberColumn("New matches", format="%d"),
+                "error": "Error",
+            },
+        )
