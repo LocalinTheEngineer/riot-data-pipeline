@@ -40,6 +40,34 @@ def add_champion_info(df: pd.DataFrame) -> pd.DataFrame:
     return df.assign(champion=info.str[0], icon=info.str[1])
 
 
+def meta_scatter(df: pd.DataFrame) -> alt.Chart:
+    """Pick rate vs win rate, one icon per champion, with 50% and average-pick guides."""
+    base = alt.Chart(df).encode(
+        x=alt.X("pick_rate:Q", title="Pick rate % (share of matches)", scale=alt.Scale(zero=True)),
+        y=alt.Y("win_rate:Q", title="Win rate %", scale=alt.Scale(zero=False)),
+        tooltip=[
+            alt.Tooltip("champion:N", title="Champion"),
+            alt.Tooltip("pick_rate:Q", title="Pick rate %", format=".1f"),
+            alt.Tooltip("win_rate:Q", title="Win rate %", format=".1f"),
+            alt.Tooltip("games:Q", title="Games", format=",d"),
+            alt.Tooltip("kda:Q", title="KDA", format=".2f"),
+        ],
+    )
+    if df["icon"].notna().all():
+        points = base.mark_image(width=28, height=28).encode(url="icon:N")
+    else:  # Data Dragon offline: plain dots
+        points = base.mark_circle(size=90, color=ACCENT, opacity=0.9, stroke="#191919", strokeWidth=2)
+
+    guide = {"color": "#9c9c9c", "strokeDash": [4, 4], "strokeWidth": 1}
+    even = alt.Chart(pd.DataFrame({"y": [50]})).mark_rule(**guide).encode(y="y:Q")
+    avg_pick = (
+        alt.Chart(pd.DataFrame({"x": [df["pick_rate"].mean()]}))
+        .mark_rule(**guide)
+        .encode(x="x:Q")
+    )
+    return (even + avg_pick + points).properties(height=460).interactive()
+
+
 def hbar(df: pd.DataFrame, field: str, title: str, fmt: str) -> alt.Chart:
     """Horizontal bar chart, sorted, one series (no legend)."""
     return (
@@ -114,6 +142,19 @@ champs = query(
     """,
     params,
 )
+total_matches = int(
+    query(
+        f"""
+        SELECT count(DISTINCT p.match_id) AS n
+        FROM analytics.participants p
+        LEFT JOIN raw.players pl ON pl.puuid = p.puuid
+        WHERE {where}
+        """,
+        params,
+    )["n"].iloc[0]
+)
+if not champs.empty:
+    champs["pick_rate"] = (champs["games"].astype(float) * 100 / max(total_matches, 1)).round(1)
 champs = add_champion_info(champs)
 st.caption(f"{int(champs['games'].sum()) if not champs.empty else 0:,} champion picks match these filters")
 
@@ -124,9 +165,19 @@ with tab_overview:
     if champs.empty:
         st.info("No games match these filters yet. Widen the filters or run the pipeline: python -m src.pipeline")
     else:
-        champs = champs.astype({"games": int, "win_rate": float, "kda": float})
+        champs = champs.astype({"games": int, "win_rate": float, "kda": float, "pick_rate": float})
         min_games = st.slider("Minimum games per champion", 1, 100, 10)
         shown = champs[champs["games"] >= min_games]
+
+        st.subheader("Meta map")
+        st.caption(
+            "Top right = picked often and winning. Dashed lines: 50% win rate and average pick rate. "
+            "Scroll to zoom, drag to pan, hover for details."
+        )
+        if shown.empty:
+            st.info("No champion has that many games with these filters. Lower the minimum.")
+        else:
+            st.altair_chart(meta_scatter(shown), width="stretch")
 
         left, right = st.columns(2)
         with left:
@@ -147,11 +198,12 @@ with tab_champs:
             hide_index=True,
             width="stretch",
             row_height=40,
-            column_order=["icon", "champion", "games", "win_rate", "kda"],
+            column_order=["icon", "champion", "games", "pick_rate", "win_rate", "kda"],
             column_config={
                 "icon": st.column_config.ImageColumn("", width="small"),
                 "champion": "Champion",
                 "games": st.column_config.NumberColumn("Games", format="%d"),
+                "pick_rate": st.column_config.NumberColumn("Pick rate", format="%.1f%%"),
                 "win_rate": st.column_config.NumberColumn("Win rate", format="%.1f%%"),
                 "kda": st.column_config.NumberColumn("KDA", format="%.2f"),
             },
