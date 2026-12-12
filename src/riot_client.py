@@ -14,8 +14,11 @@ import requests
 
 log = logging.getLogger(__name__)
 
-# (max_requests, window_seconds) -- dev key limits
+# (max_requests, window_seconds) -- dev/personal key limits
 DEFAULT_LIMITS = [(20, 1.0), (100, 120.0)]
+
+# Highest tier first; used for ordering players.
+APEX_TIERS = ("challenger", "grandmaster", "master")
 
 
 class RiotClient:
@@ -88,9 +91,15 @@ class RiotClient:
     # ------------------------------------------------------------------ #
     # Endpoints
     # ------------------------------------------------------------------ #
+    def get_league(self, tier: str, queue: str = "RANKED_SOLO_5x5") -> dict:
+        """tier: 'challenger', 'grandmaster' or 'master' (apex tiers only)."""
+        if tier not in APEX_TIERS:
+            raise ValueError(f"Unknown tier {tier!r}, expected one of {APEX_TIERS}")
+        url = f"{self.platform_url}/lol/league/v4/{tier}leagues/by-queue/{queue}"
+        return self._get(url) or {"entries": []}
+
     def get_challenger_league(self, queue: str = "RANKED_SOLO_5x5") -> dict:
-        url = f"{self.platform_url}/lol/league/v4/challengerleagues/by-queue/{queue}"
-        return self._get(url)
+        return self.get_league("challenger", queue)
 
     def get_match_ids(self, puuid: str, count: int = 20, queue: int = 420) -> list[str]:
         url = f"{self.region_url}/lol/match/v5/matches/by-puuid/{puuid}/ids"

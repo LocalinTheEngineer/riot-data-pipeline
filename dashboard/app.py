@@ -9,8 +9,9 @@ import streamlit as st
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from src.config import DATABASE_URL  # noqa: E402
 
-st.set_page_config(page_title="Challenger Meta Tracker", layout="wide")
-st.title("Challenger Meta Tracker (TR)")
+st.set_page_config(page_title="Apex Meta Tracker", layout="wide")
+st.title("Apex Meta Tracker (TR)")
+st.caption("Ranked solo queue, Challenger / Grandmaster / Master")
 
 
 @st.cache_data(ttl=300)
@@ -25,7 +26,8 @@ totals = query(
     """
     SELECT (SELECT count(*) FROM raw.matches)              AS matches,
            (SELECT count(*) FROM raw.players)              AS players,
-           (SELECT max(finished_at) FROM pipeline_runs
+           (SELECT max(finished_at) AT TIME ZONE 'Europe/Istanbul'
+              FROM pipeline_runs
              WHERE status = 'success')                     AS last_run
     """
 ).iloc[0]

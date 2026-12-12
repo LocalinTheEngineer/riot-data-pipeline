@@ -10,8 +10,10 @@
 - [x] Unit tests + GitHub Actions CI
 
 ## Phase 2: Scale & schedule
-- [ ] Collect more players (Grandmaster + Master leagues)
-- [ ] Run daily on a schedule (Windows Task Scheduler / cron, later Airflow)
+- [x] Collect more players (Grandmaster + Master leagues)
+- [x] Per-run download cap (`--max-new-matches`) for predictable run time
+- [x] Personal API key (no 24h expiry)
+- [ ] Run daily on a schedule (`run_pipeline.bat` + Windows Task Scheduler, later Airflow)
 - [ ] Collect 10k+ matches, note the numbers in the README
 
 ## Phase 3: Real data-engineering tooling
