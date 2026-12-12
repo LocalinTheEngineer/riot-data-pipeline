@@ -8,6 +8,7 @@ import psycopg
 import streamlit as st
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
+from dashboard.filters import PATCH_SQL, ROLE_LABELS, TIERS, build_where, patch_sort_key  # noqa: E402
 from src.config import DATABASE_URL  # noqa: E402
 
 st.set_page_config(page_title="Apex Meta Tracker", page_icon=":material/monitoring:", layout="wide")
@@ -17,7 +18,7 @@ ACCENT = "#338ced"
 
 
 @st.cache_data(ttl=300)
-def query(sql: str, params: tuple | None = None) -> pd.DataFrame:
+def query(sql: str, params: list | None = None) -> pd.DataFrame:
     with psycopg.connect(DATABASE_URL) as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         cols = [c.name for c in cur.description]
@@ -66,26 +67,49 @@ k4.metric(
     border=True,
 )
 
-champs = query(
-    """
-    SELECT champion_name,
-           count(*)                                                        AS games,
-           round(avg(win::int) * 100, 1)::float                            AS win_rate,
-           round(avg((kills + assists)::numeric / greatest(deaths, 1)), 2)::float AS kda
-    FROM analytics.participants
-    GROUP BY champion_name
-    """
+# ----------------------------------------------------------------- filters
+patch_df = query(
+    f"SELECT DISTINCT {PATCH_SQL} AS patch FROM analytics.participants p WHERE p.game_version IS NOT NULL"
 )
+patch_options = sorted(patch_df["patch"].tolist(), key=patch_sort_key, reverse=True)
+
+f1, f2, f3 = st.columns([2, 3, 3])
+sel_patches = f1.multiselect("Patch", patch_options, placeholder="All patches")
+sel_roles = f2.pills(
+    "Role", list(ROLE_LABELS), selection_mode="multi", format_func=ROLE_LABELS.get
+)
+pool = f3.segmented_control(
+    "Players",
+    ["All", *TIERS],
+    default="All",
+    help="Tier filters keep only the tracked apex players' own games, not their teammates'.",
+)
+where, params = build_where(sel_patches, sel_roles, None if pool in (None, "All") else pool)
+
+champs = query(
+    f"""
+    SELECT p.champion_name,
+           count(*)                                                        AS games,
+           round(avg(p.win::int) * 100, 1)::float                          AS win_rate,
+           round(avg((p.kills + p.assists)::numeric / greatest(p.deaths, 1)), 2)::float AS kda
+    FROM analytics.participants p
+    LEFT JOIN raw.players pl ON pl.puuid = p.puuid
+    WHERE {where}
+    GROUP BY p.champion_name
+    """,
+    params,
+)
+st.caption(f"{int(champs['games'].sum()) if not champs.empty else 0:,} champion picks match these filters")
 
 tab_overview, tab_champs, tab_pipeline = st.tabs(["Overview", "Champions", "Pipeline"])
 
 # ---------------------------------------------------------------- overview
 with tab_overview:
     if champs.empty:
-        st.info("No match data yet. Run the pipeline first: python -m src.pipeline")
+        st.info("No games match these filters yet. Widen the filters or run the pipeline: python -m src.pipeline")
     else:
         champs = champs.astype({"games": int, "win_rate": float, "kda": float})
-        min_games = st.slider("Minimum games per champion", 1, 100, 20)
+        min_games = st.slider("Minimum games per champion", 1, 100, 10)
         shown = champs[champs["games"] >= min_games]
 
         left, right = st.columns(2)
@@ -99,8 +123,9 @@ with tab_overview:
 # --------------------------------------------------------------- champions
 with tab_champs:
     if champs.empty:
-        st.info("No match data yet.")
+        st.info("No games match these filters.")
     else:
+        champs = champs.astype({"games": int, "win_rate": float, "kda": float})
         st.dataframe(
             champs.sort_values("games", ascending=False),
             hide_index=True,
