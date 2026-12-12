@@ -47,16 +47,20 @@ champs = query(
     GROUP BY champion_name
     """
 )
-champs = champs[champs["games"] >= min_games]
+if champs.empty:
+    st.info("No match data yet. Run the pipeline first: python -m src.pipeline")
+else:
+    champs = champs.astype({"games": int, "win_rate": float, "kda": float})
+    champs = champs[champs["games"] >= min_games]
 
-left, right = st.columns(2)
-left.subheader("Most picked")
-left.bar_chart(champs.nlargest(15, "games").set_index("champion_name")["games"])
-right.subheader("Highest win rate")
-right.bar_chart(champs.nlargest(15, "win_rate").set_index("champion_name")["win_rate"])
+    left, right = st.columns(2)
+    left.subheader("Most picked")
+    left.bar_chart(champs.nlargest(15, "games").set_index("champion_name")["games"])
+    right.subheader("Highest win rate")
+    right.bar_chart(champs.nlargest(15, "win_rate").set_index("champion_name")["win_rate"])
 
-st.subheader("All champions")
-st.dataframe(champs.sort_values("games", ascending=False), use_container_width=True)
+    st.subheader("All champions")
+    st.dataframe(champs.sort_values("games", ascending=False), use_container_width=True)
 
 st.subheader("Pipeline runs")
 st.dataframe(query("SELECT * FROM pipeline_runs ORDER BY id DESC LIMIT 20"), use_container_width=True)
