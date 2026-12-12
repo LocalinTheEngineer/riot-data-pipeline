@@ -8,6 +8,7 @@ import psycopg
 import streamlit as st
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
+from dashboard.ddragon import fetch_champion_index, lookup  # noqa: E402
 from dashboard.filters import PATCH_SQL, ROLE_LABELS, TIERS, build_where, patch_sort_key  # noqa: E402
 from src.config import DATABASE_URL  # noqa: E402
 
@@ -25,16 +26,30 @@ def query(sql: str, params: list | None = None) -> pd.DataFrame:
         return pd.DataFrame(cur.fetchall(), columns=cols)
 
 
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def champion_index() -> dict:
+    return fetch_champion_index()
+
+
+def add_champion_info(df: pd.DataFrame) -> pd.DataFrame:
+    """Add display name ('Wukong') and icon url columns next to the raw id."""
+    if df.empty:
+        return df.assign(champion="", icon=None)
+    index = champion_index()
+    info = df["champion_name"].map(lambda c: lookup(index, c))
+    return df.assign(champion=info.str[0], icon=info.str[1])
+
+
 def hbar(df: pd.DataFrame, field: str, title: str, fmt: str) -> alt.Chart:
     """Horizontal bar chart, sorted, one series (no legend)."""
     return (
         alt.Chart(df)
         .mark_bar(color=ACCENT, cornerRadiusEnd=4, height=14)
         .encode(
-            y=alt.Y("champion_name:N", sort="-x", title=None),
+            y=alt.Y("champion:N", sort="-x", title=None),
             x=alt.X(f"{field}:Q", title=title),
             tooltip=[
-                alt.Tooltip("champion_name:N", title="Champion"),
+                alt.Tooltip("champion:N", title="Champion"),
                 alt.Tooltip(f"{field}:Q", title=title, format=fmt),
                 alt.Tooltip("games:Q", title="Games"),
             ],
@@ -99,6 +114,7 @@ champs = query(
     """,
     params,
 )
+champs = add_champion_info(champs)
 st.caption(f"{int(champs['games'].sum()) if not champs.empty else 0:,} champion picks match these filters")
 
 tab_overview, tab_champs, tab_pipeline = st.tabs(["Overview", "Champions", "Pipeline"])
@@ -130,8 +146,11 @@ with tab_champs:
             champs.sort_values("games", ascending=False),
             hide_index=True,
             width="stretch",
+            row_height=40,
+            column_order=["icon", "champion", "games", "win_rate", "kda"],
             column_config={
-                "champion_name": "Champion",
+                "icon": st.column_config.ImageColumn("", width="small"),
+                "champion": "Champion",
                 "games": st.column_config.NumberColumn("Games", format="%d"),
                 "win_rate": st.column_config.NumberColumn("Win rate", format="%.1f%%"),
                 "kda": st.column_config.NumberColumn("KDA", format="%.2f"),
