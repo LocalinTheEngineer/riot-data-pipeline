@@ -1,5 +1,6 @@
 // Apex Meta Tracker frontend. Plain ES modules, no build step.
 // Data comes from the FastAPI backend under /api.
+import { drawMetaMap } from "./metamap.js";
 
 const state = {
   patches: [],          // empty = all
@@ -142,13 +143,34 @@ async function renderMeta(view) {
 
   const winOpts = { value: (c) => pct(c.win_rate), bar: (c) => tugBar(c.win_rate) };
 
+  const mapBox = el("div", { class: "metamap" });
+  const controls = el("div", { class: "map-controls" });
+  const mapSection = el("section", { class: "map-section" },
+    el("div", { class: "map-head" },
+      el("div", {},
+        el("h2", { text: "Meta map" }),
+        el("p", { class: "note", text:
+          "Every champion with enough games, placed by how often it's picked and how often it wins. " +
+          "Blue rings win more than they lose, coral rings lose more. Hover a portrait for numbers; " +
+          "hold Ctrl and scroll, or use the buttons, to zoom." })),
+      controls),
+    mapBox);
+
   view.replaceChildren(
+    mapSection,
     el("div", { class: "rankings" },
       section("Strongest right now", `Highest win rate among champions with at least ${state.minGames} games.`, strongest, winOpts),
       section("Struggling", `Lowest win rate among champions with at least ${state.minGames} games.`, weakest, winOpts),
       section("Most played", `Share of matches where the champion was picked.`, popular,
         { value: (c) => pct(c.pick_rate), bar: (c) => magnitudeBar(c.pick_rate, maxPick, `${pct(c.pick_rate)} pick rate`) }),
     ),
+  );
+
+  const map = drawMetaMap(mapBox, champs);
+  controls.replaceChildren(
+    el("button", { type: "button", class: "chip", text: "Zoom in", onclick: map.zoomIn }),
+    el("button", { type: "button", class: "chip", text: "Zoom out", onclick: map.zoomOut }),
+    el("button", { type: "button", class: "chip", text: "Reset", onclick: map.reset }),
   );
 }
 
