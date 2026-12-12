@@ -68,6 +68,29 @@ def meta_scatter(df: pd.DataFrame) -> alt.Chart:
     return (even + avg_pick + points).properties(height=460).interactive()
 
 
+def share_bars(df: pd.DataFrame, cat: str, field: str, title: str, guide: float | None = None) -> alt.Chart:
+    """Vertical bars in a fixed category order, optional dashed reference line."""
+    bars = (
+        alt.Chart(df)
+        .mark_bar(color=ACCENT, cornerRadiusEnd=4, width=alt.RelativeBandSize(0.6))
+        .encode(
+            x=alt.X(f"{cat}:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y(f"{field}:Q", title=title),
+            tooltip=[
+                alt.Tooltip(f"{cat}:N", title=" "),
+                alt.Tooltip(f"{field}:Q", title=title, format=".1f"),
+                alt.Tooltip("games:Q", title="Games", format=",d"),
+            ],
+        )
+    )
+    if guide is not None:
+        rule = alt.Chart(pd.DataFrame({"y": [guide]})).mark_rule(
+            color="#9c9c9c", strokeDash=[4, 4], strokeWidth=1
+        ).encode(y="y:Q")
+        bars = rule + bars
+    return bars.properties(height=260)
+
+
 def hbar(df: pd.DataFrame, field: str, title: str, fmt: str) -> alt.Chart:
     """Horizontal bar chart, sorted, one series (no legend)."""
     return (
@@ -158,7 +181,9 @@ if not champs.empty:
 champs = add_champion_info(champs)
 st.caption(f"{int(champs['games'].sum()) if not champs.empty else 0:,} champion picks match these filters")
 
-tab_overview, tab_champs, tab_pipeline = st.tabs(["Overview", "Champions", "Pipeline"])
+tab_overview, tab_champs, tab_detail, tab_pipeline = st.tabs(
+    ["Overview", "Champions", "Champion", "Pipeline"]
+)
 
 # ---------------------------------------------------------------- overview
 with tab_overview:
@@ -208,6 +233,106 @@ with tab_champs:
                 "kda": st.column_config.NumberColumn("KDA", format="%.2f"),
             },
         )
+
+# ------------------------------------------------------------ champion card
+with tab_detail:
+    if champs.empty:
+        st.info("No games match these filters.")
+    else:
+        ordered = champs.sort_values("games", ascending=False)
+        names = dict(zip(ordered["champion_name"], ordered["champion"]))
+        pick = st.selectbox(
+            "Champion", list(names), format_func=names.get, help="Sorted by games played"
+        )
+        row = ordered.set_index("champion_name").loc[pick]
+
+        stats = query(
+            f"""
+            SELECT avg(p.kills)::float AS kills, avg(p.deaths)::float AS deaths,
+                   avg(p.assists)::float AS assists,
+                   avg(p.cs * 60.0 / nullif(p.game_duration_s, 0))::float AS cs_min,
+                   avg(p.damage_to_champions)::float AS damage,
+                   avg(p.gold_earned)::float AS gold,
+                   avg(p.vision_score)::float AS vision
+            FROM analytics.participants p
+            LEFT JOIN raw.players pl ON pl.puuid = p.puuid
+            WHERE {where} AND p.champion_name = %s
+            """,
+            [*params, pick],
+        ).iloc[0]
+
+        head_icon, head_text = st.columns([1, 11], vertical_alignment="center")
+        if row["icon"]:
+            head_icon.image(row["icon"], width=64)
+        head_text.subheader(row["champion"])
+        head_text.caption(f"{int(row['games']):,} games with the current filters")
+
+        m = st.columns(4)
+        m[0].metric(
+            "Win rate", f"{row['win_rate']:.1f}%",
+            delta=f"{row['win_rate'] - 50:+.1f} vs 50%", border=True,
+        )
+        m[1].metric("Pick rate", f"{row['pick_rate']:.1f}%", border=True)
+        m[2].metric(
+            "KDA", f"{row['kda']:.2f}",
+            help=f"{stats['kills']:.1f} / {stats['deaths']:.1f} / {stats['assists']:.1f} average",
+            border=True,
+        )
+        m[3].metric("CS / min", f"{stats['cs_min']:.1f}" if pd.notna(stats["cs_min"]) else "n/a", border=True)
+        m = st.columns(4)
+        m[0].metric("K / D / A", f"{stats['kills']:.1f} / {stats['deaths']:.1f} / {stats['assists']:.1f}", border=True)
+        m[1].metric("Damage to champions", f"{stats['damage']:,.0f}", border=True)
+        m[2].metric("Gold", f"{stats['gold']:,.0f}", border=True)
+        m[3].metric("Vision score", f"{stats['vision']:.1f}", border=True)
+
+        roles = query(
+            f"""
+            SELECT coalesce(p.team_position, '') AS role, count(*) AS games
+            FROM analytics.participants p
+            LEFT JOIN raw.players pl ON pl.puuid = p.puuid
+            WHERE {where} AND p.champion_name = %s
+            GROUP BY 1
+            """,
+            [*params, pick],
+        )
+        roles["role"] = roles["role"].map(lambda r: ROLE_LABELS.get(r, "Other"))
+        roles = roles.groupby("role", as_index=False)["games"].sum()
+        roles["share"] = roles["games"] * 100 / roles["games"].sum()
+        role_order = [*ROLE_LABELS.values(), "Other"]
+        roles = roles.set_index("role").reindex([r for r in role_order if r in set(roles["role"])]).reset_index()
+
+        by_length = query(
+            f"""
+            SELECT CASE
+                     WHEN p.game_duration_s < 1500 THEN '< 25 min'
+                     WHEN p.game_duration_s < 1800 THEN '25-30 min'
+                     WHEN p.game_duration_s < 2100 THEN '30-35 min'
+                     ELSE '35+ min'
+                   END AS length,
+                   count(*) AS games,
+                   (avg(p.win::int) * 100)::float AS win_rate
+            FROM analytics.participants p
+            LEFT JOIN raw.players pl ON pl.puuid = p.puuid
+            WHERE {where} AND p.champion_name = %s
+            GROUP BY 1
+            """,
+            [*params, pick],
+        )
+        length_order = ["< 25 min", "25-30 min", "30-35 min", "35+ min"]
+        by_length = by_length.set_index("length").reindex(
+            [x for x in length_order if x in set(by_length["length"])]
+        ).reset_index()
+
+        left, right = st.columns(2)
+        with left:
+            st.markdown("**Played in role**")
+            st.altair_chart(share_bars(roles, "role", "share", "Share of games %"), width="stretch")
+        with right:
+            st.markdown("**Win rate by game length**")
+            st.altair_chart(
+                share_bars(by_length, "length", "win_rate", "Win rate %", guide=50), width="stretch"
+            )
+            st.caption("Rising to the right = scales into late game. Small bars may be noise.")
 
 # ---------------------------------------------------------------- pipeline
 with tab_pipeline:
