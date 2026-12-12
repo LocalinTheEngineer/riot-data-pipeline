@@ -1,0 +1,193 @@
+/* Apex Meta Tracker. Color carries meaning only: blue = wins more than it loses, coral = loses more. */
+:root {
+  --ink: #0f1424;          /* page */
+  --ink-2: #161d33;        /* raised rows, inputs */
+  --line: #283152;         /* dividers */
+  --text: #e8ecf6;
+  --muted: #8d96b2;
+  --win: #4f9df0;          /* validated diverging pair (blue / red), dark mode */
+  --loss: #eb6263;
+  --even: #3a425f;         /* neutral midpoint */
+  --focus: #b9c7ff;
+
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.75rem;
+  --step-3: clamp(2.25rem, 4.5vw, 3.75rem);
+
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --measure: 68ch;
+  --page: 1280px;
+  /* left/right padding that lines full-width bars up with the centered page */
+  --edge: max(var(--gutter), calc((100% - var(--page)) / 2 + var(--gutter)));
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--ink); color: var(--text); }
+
+body {
+  margin: 0;
+  font: 400 var(--step-0) / 1.55 var(--body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+
+/* ------------------------------------------------------------- top bar */
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem var(--edge);
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark {
+  font: 800 var(--step-1) / 1 var(--display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.nav { display: flex; gap: 1.5rem; }
+.nav a {
+  color: var(--muted);
+  text-decoration: none;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid transparent;
+}
+.nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--text); }
+.nav a:hover { color: var(--text); }
+
+main { padding: 0 var(--gutter); max-width: var(--page); margin: 0 auto; }
+
+/* --------------------------------------------------------------- intro */
+.intro { padding: clamp(2rem, 6vw, 4.5rem) 0 2rem; }
+
+.intro h1 {
+  margin: 0;
+  max-width: 18ch;
+  font: 800 var(--step-3) / 1.02 var(--display);
+  letter-spacing: -0.035em;
+  font-variation-settings: "opsz" 96;
+}
+
+.standfirst {
+  margin: 1.25rem 0 0;
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: var(--step-1);
+  line-height: 1.5;
+}
+.standfirst strong { color: var(--text); font-weight: 600; }
+
+/* ------------------------------------------------------------- filters */
+.filters {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: flex-end;
+  padding: 1rem 0;
+  margin-bottom: 2rem;
+  background: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+.filters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filters legend { padding: 0; margin-bottom: 0.5rem; color: var(--muted); font-size: var(--step--1); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+
+.chip {
+  font: 500 var(--step--1) / 1 var(--body);
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); border-color: var(--muted); }
+.chip[aria-pressed="true"] { color: var(--ink); background: var(--text); border-color: var(--text); }
+
+.min-games { display: flex; flex-direction: column; }
+.min-games input { width: 9rem; accent-color: var(--text); }
+.min-games output { font-size: var(--step--1); color: var(--text); margin-left: 0.5rem; }
+.min-games { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.min-games legend { width: 100%; }
+
+/* ---------------------------------------------------------- rankings */
+.rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 3rem; }
+
+.ranking h2 {
+  margin: 0 0 0.25rem;
+  font: 600 var(--step-2) / 1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+.ranking .note { margin: 0 0 1.25rem; color: var(--muted); font-size: var(--step--1); max-width: 46ch; }
+
+.champ-list { list-style: none; margin: 0; padding: 0; }
+
+.champ-row {
+  display: grid;
+  grid-template-columns: 1.75rem 2.5rem minmax(6rem, 1fr) minmax(8rem, 1.4fr) 3.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.champ-row .rank { color: var(--muted); font-size: var(--step--1); text-align: right; }
+
+.champ-row img, .champ-row .noicon {
+  width: 2.5rem; height: 2.5rem; border-radius: 6px; display: block; background: var(--ink-2);
+}
+
+.champ-row .who { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.champ-row .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.champ-row .who span { color: var(--muted); font-size: var(--step--1); }
+
+.champ-row .value { text-align: right; font: 600 var(--step-0) / 1 var(--display); }
+
+/* Tug-of-war bar: grows from the 50% line toward blue (wins) or coral (losses). */
+.tug { position: relative; height: 0.5rem; background: var(--ink-2); border-radius: 999px; }
+.tug::before {             /* the 50% line */
+  content: ""; position: absolute; left: 50%; top: -0.25rem; bottom: -0.25rem;
+  width: 1px; background: var(--muted); opacity: 0.6;
+}
+.tug i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+.tug i.win { left: 50%; background: var(--win); }
+.tug i.loss { right: 50%; background: var(--loss); }
+
+/* Plain magnitude bar for pick rate. */
+.bar { height: 0.5rem; background: var(--ink-2); border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--text); opacity: 0.85; border-radius: 999px; }
+
+.empty, .error { color: var(--muted); padding: 2rem 0; max-width: var(--measure); }
+.error { color: var(--loss); }
+
+/* -------------------------------------------------------------- footer */
+.footer { margin-top: 5rem; padding: 2rem var(--edge); border-top: 1px solid var(--line); }
+.footer p { margin: 0; max-width: var(--measure); color: var(--muted); font-size: var(--step--1); }
+
+@media (max-width: 640px) {
+  .filters { position: static; }
+  .champ-row { grid-template-columns: 1.25rem 2rem 1fr 3.25rem; }
+  .champ-row .tug, .champ-row .bar { display: none; }
+  .champ-row img, .champ-row .noicon { width: 2rem; height: 2rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tug i, .bar i { transition: width 300ms ease-out; }
+}
