@@ -152,8 +152,65 @@ function rankingList(rows, { value, bar }) {
   );
 }
 
+// Win rate change between two patches: hollow dot = before, filled dot = after.
+const DUMBBELL = [35, 65];
+const onScale = (wr) => ((Math.min(Math.max(wr, DUMBBELL[0]), DUMBBELL[1]) - DUMBBELL[0]) / (DUMBBELL[1] - DUMBBELL[0])) * 100;
+
+function dumbbell(c) {
+  const a = onScale(c.win_rate_before);
+  const b = onScale(c.win_rate_after);
+  return el("div", {
+    class: `dumbbell ${c.delta >= 0 ? "up" : "down"}`, role: "img",
+    "aria-label": `Win rate ${pct(c.win_rate_before)} before, ${pct(c.win_rate_after)} now`,
+  },
+    el("span", { class: "span", style: `left:${Math.min(a, b)}%;width:${Math.abs(b - a)}%` }),
+    el("span", { class: "dot before", style: `left:${a}%` }),
+    el("span", { class: "dot after", style: `left:${b}%` }));
+}
+
+function moverList(rows) {
+  return el("ul", { class: "champ-list" },
+    ...rows.map((c) =>
+      el("li", { class: "champ-row mover" },
+        icon(c),
+        el("span", { class: "who" },
+          el("b", { text: c.name }),
+          el("span", { text: `${pct(c.win_rate_before)} → ${pct(c.win_rate_after)}, ${fmt.format(c.games_before)} → ${fmt.format(c.games_after)} games` })),
+        dumbbell(c),
+        el("span", { class: `value delta ${c.delta >= 0 ? "up" : "down"}`,
+          text: `${c.delta >= 0 ? "▲" : "▼"} ${Math.abs(c.delta).toFixed(1)}` }),
+      ),
+    ),
+  );
+}
+
+function moversSection(m, minGames) {
+  const head = el("div", { class: "section-head" });
+  if (!m.before) {
+    head.append(el("h2", { text: "Patch changes" }),
+      el("p", { class: "note", text: "Rising and falling champions appear once there are games from two patches." }));
+    return el("section", { class: "movers" }, head);
+  }
+  head.append(
+    el("h2", { text: `What changed in patch ${m.after}` }),
+    el("p", { class: "note", text:
+      `Win rate now compared with patch ${m.before}, for the ${m.compared} champions with at least ${minGames} games in both. ` +
+      `Swings of a few points on small samples are mostly noise. The patch filter doesn't apply here.` }));
+  const col = (title, rows, empty) =>
+    el("div", { class: "ranking" }, el("h3", { text: title }),
+      rows.length ? moverList(rows) : el("p", { class: "empty", text: empty }));
+  return el("section", { class: "movers" }, head,
+    el("div", { class: "rankings" },
+      col("Rising", m.rising, "No champion gained win rate with enough games in both patches."),
+      col("Falling", m.falling, "No champion lost win rate with enough games in both patches.")));
+}
+
 async function renderMeta(view) {
-  const data = await api("/api/champions", { ...filterParams(), min_games: state.minGames });
+  const moverMin = Math.max(10, Math.round(state.minGames / 2));
+  const [data, movers] = await Promise.all([
+    api("/api/champions", { ...filterParams(), min_games: state.minGames }),
+    api("/api/movers", { role: state.roles, tier: state.tier, min_games: moverMin }),
+  ]);
   const champs = data.champions;
   if (!champs.length) {
     setHero(null);
@@ -188,6 +245,7 @@ async function renderMeta(view) {
 
   view.replaceChildren(
     mapSection,
+    moversSection(movers, moverMin),
     el("div", { class: "rankings" },
       section("Strongest right now", `Highest win rate among champions with at least ${state.minGames} games.`, strongest, winOpts),
       section("Struggling", `Lowest win rate among champions with at least ${state.minGames} games.`, weakest, winOpts),

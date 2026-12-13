@@ -168,3 +168,27 @@ def pipeline_health(conn, now: datetime | None = None) -> dict:
         "daily": daily,
         "runs": runs,
     }
+
+
+def champion_stats_by_patch(conn, patches_: list[str], roles: list[str], tier: str | None) -> list[dict]:
+    """Games, win rate and pick rate per champion per patch (for the given patches)."""
+    where, params = build_where(patches_, roles, tier)
+    rows = _rows(
+        conn,
+        f"""
+        WITH filtered AS (
+            SELECT {PATCH_SQL} AS patch, p.*
+            {FROM_FILTERED}
+            WHERE {where}
+        ),
+        totals AS (SELECT patch, count(DISTINCT match_id) AS matches FROM filtered GROUP BY patch)
+        SELECT f.champion_name AS id, f.patch,
+               count(*)                                        AS games,
+               (avg(f.win::int) * 100)::float                  AS win_rate,
+               (count(*) * 100.0 / max(t.matches))::float      AS pick_rate
+        FROM filtered f JOIN totals t USING (patch)
+        GROUP BY f.champion_name, f.patch
+        """,
+        params,
+    )
+    return rows

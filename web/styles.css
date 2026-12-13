@@ -201,6 +201,34 @@ main { padding-top: 0.5rem; }
 .map-tip[hidden] { display: none; }
 .map-tip b { color: var(--text); font: 600 var(--step-0) / 1.3 var(--display); }
 
+/* -------------------------------------------------------------- movers */
+.movers { margin-bottom: 4rem; }
+.section-head h2 { margin: 0 0 0.25rem; font: 600 var(--step-2) / 1.15 var(--display); letter-spacing: -0.02em; }
+.section-head .note { margin: 0 0 1.5rem; color: var(--muted); font-size: var(--step--1); max-width: 70ch; }
+.movers h3 { margin: 0 0 0.75rem; font: 600 var(--step-1) / 1.2 var(--display); }
+
+.champ-row.mover { grid-template-columns: 2.5rem minmax(7rem, 1fr) minmax(8rem, 1.4fr) 4rem; }
+
+.dumbbell { position: relative; height: 1rem; }
+.dumbbell::before {        /* track */
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line);
+}
+.dumbbell::after {         /* 50% line */
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); opacity: 0.6;
+}
+.dumbbell.up { color: var(--win); }
+.dumbbell.down { color: var(--loss); }
+.dumbbell .span { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); background: currentColor; }
+.dumbbell .dot {
+  position: absolute; top: 50%; z-index: 1; width: 0.7rem; height: 0.7rem; border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.dumbbell .dot.before { background: var(--ink); border: 2px solid var(--muted); }
+.dumbbell .dot.after { background: currentColor; }
+
+.delta.up { color: var(--win); }
+.delta.down { color: var(--loss); }
+
 /* ---------------------------------------------------------- rankings */
 .rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 3rem; }
 
@@ -256,6 +284,8 @@ main { padding-top: 0.5rem; }
 .footer p { margin: 0; max-width: var(--measure); color: var(--muted); font-size: var(--step--1); }
 
 @media (max-width: 640px) {
+  .champ-row.mover { grid-template-columns: 2rem 1fr 3.5rem; }
+  .champ-row .dumbbell { display: none; }
   .filters { position: static; }
   .hero-art.is-loaded { opacity: 0.35; }
   .champ-row { grid-template-columns: 1.25rem 2rem 1fr 3.25rem; }

@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
 from api import queries
+from api.movers import compute_movers
 from dashboard.ddragon import fetch_champion_index, lookup, splash
 from dashboard.filters import ROLE_LABELS, TIERS
 from src.config import DATABASE_URL
@@ -107,6 +108,25 @@ def get_champion(champion_id: str, conn: Conn, f: F) -> dict:
     if data is None:
         raise HTTPException(404, f"No games for {champion_id} with these filters")
     return with_champion_info(data)
+
+
+@app.get("/api/movers")
+def get_movers(conn: Conn, f: F, min_games: int = 15) -> dict:
+    """Biggest win rate changes between the two most recent patches.
+
+    Role and tier filters apply; the patch filter is ignored because this
+    endpoint compares patches by definition.
+    """
+    patches = queries.patches(conn)
+    if len(patches) < 2:
+        return {"before": None, "after": patches[0] if patches else None,
+                "compared": 0, "rising": [], "falling": []}
+    after, before = patches[0], patches[1]
+    rows = queries.champion_stats_by_patch(conn, [before, after], f.roles, f.tier)
+    data = compute_movers(rows, before, after, min_games)
+    data["rising"] = [with_champion_info(r) for r in data["rising"]]
+    data["falling"] = [with_champion_info(r) for r in data["falling"]]
+    return data
 
 
 @app.get("/api/pipeline")

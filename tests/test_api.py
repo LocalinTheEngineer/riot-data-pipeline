@@ -150,3 +150,11 @@ def test_pipeline_health_marks_stale_run_interrupted(client):
     assert states == {"success", "interrupted"}
     assert body["problem_runs"] == 1
     assert body["success_rate"] == 50.0
+
+
+def test_movers_compare_latest_two_patches(client):
+    body = client.get("/api/movers", params={"min_games": 1}).json()
+    assert (body["before"], body["after"]) == ("15.23", "15.24")
+    # Ahri: 1 win of 1 in 15.23 -> 1 win of 2 in 15.24
+    ahri = next(c for c in body["falling"] if c["id"] == "Ahri")
+    assert ahri["win_rate_before"] == 100.0 and ahri["win_rate_after"] == 50.0
