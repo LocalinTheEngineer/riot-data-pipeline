@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
 from api import queries
-from dashboard.ddragon import fetch_champion_index, lookup
+from dashboard.ddragon import fetch_champion_index, lookup, splash
 from dashboard.filters import ROLE_LABELS, TIERS
 from src.config import DATABASE_URL
 
@@ -51,8 +51,9 @@ def champion_index() -> dict:
 
 
 def with_champion_info(row: dict) -> dict:
-    name, icon = lookup(champion_index(), row["id"])
-    return {**row, "name": name, "icon": icon}
+    index = champion_index()
+    name, icon = lookup(index, row["id"])
+    return {**row, "name": name, "icon": icon, "splash": splash(index, row["id"])}
 
 
 class Filters:

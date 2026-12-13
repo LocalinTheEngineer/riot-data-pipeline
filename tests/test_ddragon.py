@@ -1,4 +1,4 @@
-from dashboard.ddragon import build_champion_index, lookup
+from dashboard.ddragon import build_champion_index, lookup, splash
 
 CHAMPION_JSON = {
     "version": "15.24.1",
@@ -27,3 +27,9 @@ def test_unknown_champion_falls_back_to_raw_id():
     name, icon = lookup({}, "BrandNewChamp")
     assert name == "BrandNewChamp"
     assert icon is None
+
+
+def test_splash_uses_data_dragon_id():
+    index = build_champion_index(CHAMPION_JSON)
+    assert splash(index, "MonkeyKing").endswith("/cdn/img/champion/splash/MonkeyKing_0.jpg")
+    assert splash(index, "Unknown") is None

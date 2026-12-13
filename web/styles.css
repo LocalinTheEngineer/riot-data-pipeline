@@ -69,25 +69,62 @@ a { color: inherit; }
 
 main { padding: 0 var(--gutter); max-width: var(--page); margin: 0 auto; }
 
-/* --------------------------------------------------------------- intro */
-.intro { padding: clamp(2rem, 6vw, 4.5rem) 0 2rem; }
+/* ---------------------------------------------------------------- hero */
+/* Full-bleed band. The current strongest champion's splash art sits behind the
+   headline, darkened toward the left so the text always stays readable. */
+.hero { position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid var(--line); }
 
-.intro h1 {
+.hero-art {
+  position: absolute; inset: 0; z-index: -2;
+  background-image: var(--splash, none);
+  background-size: cover;
+  background-position: 65% 22%;
+  opacity: 0;
+}
+.hero-art.is-loaded { opacity: 0.6; }
+
+.hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(90deg, var(--ink) 0%, rgb(15 20 36 / 0.94) 38%, rgb(15 20 36 / 0.45) 72%, rgb(15 20 36 / 0.7) 100%),
+    linear-gradient(0deg, var(--ink) 0%, transparent 45%);
+}
+
+.hero-inner {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: clamp(3rem, 9vw, 7rem) var(--gutter) clamp(2rem, 5vw, 3.5rem);
+}
+
+.hero h1 {
   margin: 0;
-  max-width: 18ch;
+  max-width: 16ch;
   font: 800 var(--step-3) / 1.02 var(--display);
   letter-spacing: -0.035em;
   font-variation-settings: "opsz" 96;
+  text-wrap: balance;
 }
 
 .standfirst {
   margin: 1.25rem 0 0;
-  max-width: var(--measure);
+  max-width: 56ch;
   color: var(--muted);
   font-size: var(--step-1);
   line-height: 1.5;
 }
 .standfirst strong { color: var(--text); font-weight: 600; }
+
+.hero-pick {
+  display: flex; align-items: center; gap: 0.875rem;
+  margin: 2.5rem 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+}
+.hero-pick[hidden] { display: none; }
+.hero-pick img { width: 3rem; height: 3rem; border-radius: 8px; border: 2px solid var(--win); }
+.hero-pick b { display: block; color: var(--text); font: 600 var(--step-1) / 1.2 var(--display); }
+
+main { padding-top: 0.5rem; }
 
 /* ------------------------------------------------------------- filters */
 .filters {
@@ -220,6 +257,7 @@ main { padding: 0 var(--gutter); max-width: var(--page); margin: 0 auto; }
 
 @media (max-width: 640px) {
   .filters { position: static; }
+  .hero-art.is-loaded { opacity: 0.35; }
   .champ-row { grid-template-columns: 1.25rem 2rem 1fr 3.25rem; }
   .champ-row .tug, .champ-row .bar { display: none; }
   .champ-row img, .champ-row .noicon { width: 2rem; height: 2rem; }
@@ -227,4 +265,5 @@ main { padding: 0 var(--gutter); max-width: var(--page); margin: 0 auto; }
 
 @media (prefers-reduced-motion: no-preference) {
   .tug i, .bar i { transition: width 300ms ease-out; }
+  .hero-art { transition: opacity 700ms ease-out; }
 }

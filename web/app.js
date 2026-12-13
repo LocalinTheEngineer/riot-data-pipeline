@@ -97,6 +97,34 @@ function wireMinGames() {
   });
 }
 
+// ---------------------------------------------------------------- hero
+let heroChamp = null;
+
+function setHero(champ) {
+  const pick = $("#hero-pick");
+  if (!champ) { pick.hidden = true; return; }
+  pick.hidden = false;
+  pick.replaceChildren(
+    champ.icon ? el("img", { src: champ.icon, alt: "", width: 48, height: 48 }) : "",
+    el("span", {},
+      el("b", { text: `${champ.name} is winning the most right now` }),
+      `${pct(champ.win_rate)} win rate across ${fmt.format(champ.games)} games with these filters.`),
+  );
+
+  if (heroChamp === champ.id) return;
+  heroChamp = champ.id;
+  const art = $("#hero-art");
+  art.classList.remove("is-loaded");
+  if (!champ.splash) return;
+  const img = new Image();
+  img.onload = () => {
+    if (heroChamp !== champ.id) return;     // filters changed while loading
+    art.style.setProperty("--splash", `url("${champ.splash}")`);
+    art.classList.add("is-loaded");
+  };
+  img.src = champ.splash;
+}
+
 // ---------------------------------------------------------- meta view
 function tugBar(winRate) {
   // +-15 percentage points around 50% fills half the bar.
@@ -128,6 +156,7 @@ async function renderMeta(view) {
   const data = await api("/api/champions", { ...filterParams(), min_games: state.minGames });
   const champs = data.champions;
   if (!champs.length) {
+    setHero(null);
     view.replaceChildren(el("p", { class: "empty", text:
       "No champion has that many games with these filters. Lower the minimum games or widen the filters." }));
     return;
@@ -137,6 +166,7 @@ async function renderMeta(view) {
   const weakest = [...champs].sort((a, b) => a.win_rate - b.win_rate).slice(0, 10);
   const popular = [...champs].sort((a, b) => b.pick_rate - a.pick_rate).slice(0, 10);
   const maxPick = popular[0].pick_rate;
+  setHero(strongest[0]);
 
   const section = (title, note, rows, opts) =>
     el("section", { class: "ranking" }, el("h2", { text: title }), el("p", { class: "note", text: note }), rankingList(rows, opts));

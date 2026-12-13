@@ -20,6 +20,8 @@ def build_champion_index(champion_json: dict) -> dict[str, dict]:
         index[champ["id"].lower()] = {
             "name": champ.get("name", champ["id"]),
             "icon": f"{DDRAGON}/cdn/{version}/img/champion/{image}",
+            # Default skin splash art (not versioned on Data Dragon).
+            "splash": f"{DDRAGON}/cdn/img/champion/splash/{champ['id']}_0.jpg",
         }
     return index
 
@@ -30,6 +32,12 @@ def lookup(index: dict[str, dict], champion_name: str) -> tuple[str, str | None]
     if entry is None:
         return champion_name, None
     return entry["name"], entry["icon"]
+
+
+def splash(index: dict[str, dict], champion_name: str) -> str | None:
+    """Full-size splash art url for the champion's default skin, if known."""
+    entry = index.get((champion_name or "").lower())
+    return entry["splash"] if entry else None
 
 
 def fetch_champion_index(timeout: float = 5.0) -> dict[str, dict]:

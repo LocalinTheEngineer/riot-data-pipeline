@@ -18,11 +18,16 @@
     </nav>
   </header>
 
-  <main id="app">
-    <section class="intro">
+  <section class="hero" aria-labelledby="headline">
+    <div class="hero-art" id="hero-art" aria-hidden="true"></div>
+    <div class="hero-inner">
       <h1 id="headline">Reading the TR apex ladder</h1>
       <p id="standfirst" class="standfirst">Loading match data…</p>
-    </section>
+      <p class="hero-pick" id="hero-pick" hidden></p>
+    </div>
+  </section>
+
+  <main id="app">
 
     <form class="filters" id="filters" aria-label="Filters">
       <fieldset>
