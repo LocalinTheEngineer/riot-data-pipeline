@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from api import queries
 from api.movers import compute_movers
 from dashboard.ddragon import fetch_champion_index, lookup, splash
-from dashboard.filters import ROLE_LABELS, TIERS
+from dashboard.filters import ROLE_LABELS, TIERS, patch_sort_key
 from src.config import DATABASE_URL
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -107,6 +107,12 @@ def get_champion(champion_id: str, conn: Conn, f: F) -> dict:
     data = queries.champion_detail(conn, champion_id, f.patches, f.roles, f.tier)
     if data is None:
         raise HTTPException(404, f"No games for {champion_id} with these filters")
+    by_patch = queries.champion_stats_by_patch(conn, f.patches, f.roles, f.tier)
+    data["by_patch"] = sorted(
+        (r for r in by_patch if r["id"] == champion_id),
+        key=lambda r: patch_sort_key(r["patch"]),
+        reverse=True,
+    )
     return with_champion_info(data)
 
 

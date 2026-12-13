@@ -138,6 +138,7 @@ def test_champion_detail(client):
     assert body["games"] == 3
     assert [r["label"] for r in body["roles"]] == ["Top", "Mid"]
     assert [b["label"] for b in body["by_length"]] == ["< 25 min", "25-30 min", "35+ min"]
+    assert [p["patch"] for p in body["by_patch"]] == ["15.24", "15.23"]
 
 
 def test_unknown_champion_is_404(client):

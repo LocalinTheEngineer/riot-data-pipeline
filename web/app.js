@@ -13,6 +13,7 @@ const state = {
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = new Intl.NumberFormat("en-GB");
 const pct = (n) => `${n.toFixed(1)}%`;
+const games = (n) => `${fmt.format(n)} ${n === 1 ? "game" : "games"}`;
 
 async function api(path, params = {}) {
   const url = new URL(path, location.origin);
@@ -45,8 +46,11 @@ function icon(champ, size = 40) {
 }
 
 // ---------------------------------------------------------------- intro
+let summary = null;
+
 async function renderIntro() {
-  const s = await api("/api/summary");
+  summary ??= await api("/api/summary");
+  const s = summary;
   const updated = s.last_run
     ? new Date(s.last_run).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : "never";
@@ -56,6 +60,8 @@ async function renderIntro() {
     `Challenger, Grandmaster and Master players, covering <strong>${s.champions}</strong> champions. ` +
     `Last updated ${updated}.`;
 }
+
+const champLink = (c) => `#/champion/${encodeURIComponent(c.id)}`;
 
 // -------------------------------------------------------------- filters
 function chipGroup(container, options, isOn, onToggle) {
@@ -100,29 +106,38 @@ function wireMinGames() {
 // ---------------------------------------------------------------- hero
 let heroChamp = null;
 
-function setHero(champ) {
+function setSplash(champ) {
+  const id = champ?.id ?? null;
+  if (heroChamp === id) return;
+  heroChamp = id;
+  const art = $("#hero-art");
+  art.classList.remove("is-loaded");
+  if (!champ?.splash) return;
+  const img = new Image();
+  img.onload = () => {
+    if (heroChamp !== id) return;     // the page or filters changed while loading
+    art.style.setProperty("--splash", `url("${champ.splash}")`);
+    art.classList.add("is-loaded");
+  };
+  img.src = champ.splash;
+}
+
+function setHeroPick(champ) {
   const pick = $("#hero-pick");
   if (!champ) { pick.hidden = true; return; }
   pick.hidden = false;
   pick.replaceChildren(
     champ.icon ? el("img", { src: champ.icon, alt: "", width: 48, height: 48 }) : "",
     el("span", {},
-      el("b", { text: `${champ.name} is winning the most right now` }),
+      el("a", { href: champLink(champ), class: "hero-pick-link" },
+        el("b", { text: `${champ.name} is winning the most right now` })),
       `${pct(champ.win_rate)} win rate across ${fmt.format(champ.games)} games with these filters.`),
   );
+}
 
-  if (heroChamp === champ.id) return;
-  heroChamp = champ.id;
-  const art = $("#hero-art");
-  art.classList.remove("is-loaded");
-  if (!champ.splash) return;
-  const img = new Image();
-  img.onload = () => {
-    if (heroChamp !== champ.id) return;     // filters changed while loading
-    art.style.setProperty("--splash", `url("${champ.splash}")`);
-    art.classList.add("is-loaded");
-  };
-  img.src = champ.splash;
+function setHero(champ) {
+  setSplash(champ);
+  setHeroPick(champ);
 }
 
 // ---------------------------------------------------------- meta view
@@ -144,7 +159,9 @@ function rankingList(rows, { value, bar }) {
       el("li", { class: "champ-row" },
         el("span", { class: "rank", text: String(i + 1) }),
         icon(c),
-        el("span", { class: "who" }, el("b", { text: c.name }), el("span", { text: `${fmt.format(c.games)} games` })),
+        el("span", { class: "who" },
+          el("a", { href: champLink(c), class: "row-link" }, el("b", { text: c.name })),
+          el("span", { text: games(c.games) })),
         bar(c),
         el("span", { class: "value", text: value(c) }),
       ),
@@ -174,7 +191,7 @@ function moverList(rows) {
       el("li", { class: "champ-row mover" },
         icon(c),
         el("span", { class: "who" },
-          el("b", { text: c.name }),
+          el("a", { href: champLink(c), class: "row-link" }, el("b", { text: c.name })),
           el("span", { text: `${pct(c.win_rate_before)} → ${pct(c.win_rate_after)}, ${fmt.format(c.games_before)} → ${fmt.format(c.games_after)} games` })),
         dumbbell(c),
         el("span", { class: `value delta ${c.delta >= 0 ? "up" : "down"}`,
@@ -206,6 +223,7 @@ function moversSection(m, minGames) {
 }
 
 async function renderMeta(view) {
+  await renderIntro();
   const moverMin = Math.max(10, Math.round(state.minGames / 2));
   const [data, movers] = await Promise.all([
     api("/api/champions", { ...filterParams(), min_games: state.minGames }),
@@ -254,7 +272,7 @@ async function renderMeta(view) {
     ),
   );
 
-  const map = drawMetaMap(mapBox, champs);
+  const map = drawMetaMap(mapBox, champs, { onPick: (c) => { location.hash = champLink(c); } });
   controls.replaceChildren(
     el("button", { type: "button", class: "chip", text: "Zoom in", onclick: map.zoomIn }),
     el("button", { type: "button", class: "chip", text: "Zoom out", onclick: map.zoomOut }),
@@ -262,24 +280,91 @@ async function renderMeta(view) {
   );
 }
 
+// -------------------------------------------------------- champion page
+function breakdown(title, note, rows, label) {
+  const maxGames = Math.max(...rows.map((r) => r.games));
+  return el("section", { class: "breakdown" },
+    el("h2", { text: title }),
+    el("p", { class: "note", text: note }),
+    el("ul", { class: "champ-list" },
+      ...rows.map((r) =>
+        el("li", { class: "breakdown-row" },
+          el("span", { class: "who" }, el("b", { text: label(r) }),
+            el("span", { text: games(r.games) })),
+          el("div", { class: "games-bar", role: "img", "aria-label": games(r.games) },
+            el("i", { style: `width:${(r.games / maxGames) * 100}%` })),
+          tugBar(r.win_rate),
+          el("span", { class: "value", text: pct(r.win_rate) }),
+        ))));
+}
+
+async function renderChampion(view, id) {
+  let d;
+  try {
+    d = await api(`/api/champions/${encodeURIComponent(id)}`, filterParams());
+  } catch (err) {
+    setHero(null);
+    $("#headline").textContent = id;
+    $("#standfirst").textContent = "";
+    view.replaceChildren(
+      el("a", { href: "#/", class: "back", text: "Back to the meta" }),
+      el("p", { class: "empty", text: `No games for this champion with the current filters. Set the filters to All to see everything.` }));
+    return;
+  }
+
+  setSplash(d);
+  setHeroPick(null);
+  $("#headline").textContent = d.name;
+  $("#standfirst").innerHTML =
+    `<strong>${pct(d.win_rate)}</strong> win rate and <strong>${pct(d.pick_rate)}</strong> pick rate ` +
+    `across <strong>${fmt.format(d.games)}</strong> games with the current filters.`;
+
+  const stat = (label, value) => el("div", {}, el("dt", { text: label }), el("dd", { text: value }));
+  const num = (n, digits = 1) => (n === null || n === undefined ? "n/a" : n.toFixed(digits));
+
+  view.replaceChildren(
+    el("a", { href: "#/", class: "back", text: "Back to the meta" }),
+    el("dl", { class: "statline" },
+      stat("Win rate", pct(d.win_rate)),
+      stat("Pick rate", pct(d.pick_rate)),
+      stat("KDA", num(d.kda, 2)),
+      stat("Kills / deaths / assists", `${num(d.kills)} / ${num(d.deaths)} / ${num(d.assists)}`),
+      stat("CS per minute", num(d.cs_min)),
+      stat("Damage to champions", fmt.format(Math.round(d.damage))),
+      stat("Gold", fmt.format(Math.round(d.gold))),
+      stat("Vision score", num(d.vision)),
+    ),
+    el("div", { class: "rankings" },
+      breakdown("By role", "Where this champion is played, and how it does in each role.", d.roles, (r) => r.label),
+      breakdown("By game length", "A rising win rate toward longer games means it scales into the late game.",
+        d.by_length, (r) => r.label),
+      breakdown("By patch", "Newest first. Small game counts swing a lot.", d.by_patch, (r) => `Patch ${r.patch}`),
+    ),
+  );
+}
+
 // --------------------------------------------------------------- router
-const routes = { meta: renderMeta };
+const routes = { meta: renderMeta, champion: renderChampion };
 
 function currentRoute() {
-  const [, name = "meta"] = location.hash.match(/^#\/?([^/]*)/) ?? [];
-  return routes[name] ? name : "meta";
+  const [, name = "", arg = ""] = location.hash.match(/^#\/?([^/]*)\/?(.*)$/) ?? [];
+  return routes[name] ? { name, arg: decodeURIComponent(arg) } : { name: "meta", arg: "" };
 }
+
+let lastRoute = "";
 
 async function update() {
   renderFilters();
   const view = $("#view");
   const route = currentRoute();
   document.querySelectorAll("[data-route]").forEach((a) => {
-    if (a.dataset.route === route) a.setAttribute("aria-current", "page");
+    if (a.dataset.route === route.name) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  const key = `${route.name}/${route.arg}`;
+  if (key !== lastRoute) { lastRoute = key; window.scrollTo(0, 0); }
   try {
-    await routes[route](view);
+    await routes[route.name](view, route.arg);
   } catch (err) {
     view.replaceChildren(el("p", { class: "error", text: `Couldn't load data: ${err.message}. Is the database running? Try: docker compose up -d` }));
   }
@@ -294,7 +379,6 @@ async function start() {
   }
   wireMinGames();
   window.addEventListener("hashchange", update);
-  renderIntro().catch(() => {});
   update();
 }
 
