@@ -1,4 +1,4 @@
-from dashboard.ddragon import build_champion_index, lookup, splash
+from api.ddragon import build_champion_index, lookup, splash
 
 CHAMPION_JSON = {
     "version": "15.24.1",

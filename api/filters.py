@@ -1,4 +1,4 @@
-"""Pure helpers for dashboard filters (no Streamlit, easy to unit test)."""
+"""Pure helpers for the champion filters (no web framework, easy to unit test)."""
 from __future__ import annotations
 
 ROLE_LABELS = {

@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 
 from psycopg.rows import dict_row
 
-from dashboard.filters import PATCH_SQL, ROLE_LABELS, build_where, patch_sort_key
-from dashboard.health import duration_minutes, run_state
+from api.filters import PATCH_SQL, ROLE_LABELS, build_where, patch_sort_key
+from api.health import duration_minutes, run_state
 
 FROM_FILTERED = """
     FROM analytics.participants p

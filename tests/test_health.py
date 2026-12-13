@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from dashboard.health import duration_minutes, run_state
+from api.health import duration_minutes, run_state
 
 NOW = datetime(2026, 12, 12, 23, 0, tzinfo=timezone.utc)
 

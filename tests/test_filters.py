@@ -1,4 +1,4 @@
-from dashboard.filters import build_where, patch_sort_key
+from api.filters import build_where, patch_sort_key
 
 
 def test_no_filters_means_everything():

@@ -2,7 +2,7 @@
 
 Match data uses internal champion ids ("MonkeyKing", "FiddleSticks").
 Data Dragon maps them to display names ("Wukong", "Fiddlesticks") and icons.
-If Data Dragon can't be reached, the dashboard falls back to the raw ids.
+If Data Dragon can't be reached, the API falls back to the raw ids.
 """
 from __future__ import annotations
 

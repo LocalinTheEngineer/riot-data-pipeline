@@ -15,8 +15,8 @@ from fastapi.staticfiles import StaticFiles
 
 from api import queries
 from api.movers import compute_movers
-from dashboard.ddragon import fetch_champion_index, lookup, splash
-from dashboard.filters import ROLE_LABELS, TIERS, patch_sort_key
+from api.ddragon import fetch_champion_index, lookup, splash
+from api.filters import ROLE_LABELS, TIERS, patch_sort_key
 from src.config import DATABASE_URL
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"

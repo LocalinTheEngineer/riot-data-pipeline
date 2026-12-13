@@ -1,4 +1,4 @@
-"""Pure helpers for the pipeline health tab."""
+"""Pure helpers for the pipeline health page."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
