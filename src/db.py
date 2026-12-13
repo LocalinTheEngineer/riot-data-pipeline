@@ -105,3 +105,14 @@ def finish_run(conn, run_id: int, status: str, matches: int, error: str | None =
         """,
         (status, matches, error, run_id),
     )
+
+
+def matches_ingested_today(conn) -> int:
+    """Matches stored since local midnight (Europe/Istanbul)."""
+    return conn.execute(
+        """
+        SELECT count(*) FROM raw.matches
+        WHERE ingested_at >= date_trunc('day', now() AT TIME ZONE 'Europe/Istanbul')
+                             AT TIME ZONE 'Europe/Istanbul'
+        """
+    ).fetchone()[0]

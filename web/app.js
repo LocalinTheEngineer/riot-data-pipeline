@@ -410,7 +410,7 @@ async function renderPipeline(view) {
     ),
     el("section", { class: "breakdown" },
       el("h2", { text: "Matches collected per day" }),
-      el("p", { class: "note", text: "Each run downloads at most 1,500 new matches, so busy days queue up for the next run." }),
+      el("p", { class: "note", text: "Each run downloads at most 3,000 new matches, so busy days queue up for the next run." }),
       chartBox),
     el("section", { class: "breakdown runs" },
       el("h2", { text: "Run history" }),

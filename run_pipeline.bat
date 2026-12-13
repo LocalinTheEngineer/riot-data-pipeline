@@ -28,4 +28,4 @@ goto wait_docker
 :docker_ready
 docker compose up -d >> logs\pipeline.log 2>&1
 timeout /t 10 /nobreak >nul
-".venv\Scripts\python.exe" -m src.pipeline >> logs\pipeline.log 2>&1
+".venv\Scripts\python.exe" -m src.pipeline --loop >> logs\pipeline.log 2>&1

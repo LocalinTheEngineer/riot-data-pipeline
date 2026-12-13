@@ -5,6 +5,7 @@ import logging
 
 from src import db
 from src.riot_client import APEX_TIERS, RiotClient
+from src.slim import slim_match
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ def fetch_matches(
         payload = client.get_match(match_id)
         if payload is None:
             continue
-        db.insert_raw_match(conn, match_id, payload)
+        db.insert_raw_match(conn, match_id, slim_match(payload))
         conn.commit()  # commit each match so a crash never loses finished work
         downloaded += 1
         if i % 25 == 0:
