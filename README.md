@@ -6,12 +6,28 @@ An end-to-end data project on top of the Riot Games API: a scheduled, incrementa
 
 **Status:** running daily on my machine since 12 Dec 2026, with 2,500+ ranked matches from 315 Challenger, Grandmaster and Master players collected so far.
 
+![Home page: the current strongest champion's splash art behind the headline](docs/images/home.png)
+
 ## What it does
 
 - **Collects** every Challenger and the top Grandmaster/Master players on the TR server, then their recent ranked solo queue matches.
 - **Stores** raw API responses untouched, then flattens them into an analytics table with one row per player per match.
 - **Serves** champion statistics (pick rate, win rate, KDA, CS, damage), per-role, per-game-length and per-patch breakdowns, patch-over-patch movers, and pipeline health through a JSON API.
 - **Shows** it all in a web app: an interactive meta map of every champion, rising and falling champions between patches, a page per champion, and a pipeline health page.
+
+## Screenshots
+
+**Meta map.** Every champion placed by pick rate and win rate. Blue rings win more than they lose, coral rings lose more. Hover for numbers, click to open the champion.
+
+![Meta map of pick rate against win rate with champion portraits](docs/images/meta-map.png)
+
+**Patch movers.** Win rate change between the last two patches. The hollow dot is the previous patch, the filled dot is now, and every row shows the games behind it.
+
+![Rising and falling champions between patch 16.23 and 16.24](docs/images/patch-movers.png)
+
+**Champion page.** Stat line plus role, game length and patch breakdowns, all respecting the filters.
+
+![Champion page for Ezreal](docs/images/champion.png)
 
 ## Architecture
 
