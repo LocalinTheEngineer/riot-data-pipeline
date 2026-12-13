@@ -64,7 +64,14 @@ class RiotClient:
     def _get(self, url: str, params: dict | None = None):
         for attempt in range(1, self.max_retries + 1):
             self._throttle()
-            resp = self.session.get(url, params=params, timeout=15)
+            try:
+                resp = self.session.get(url, params=params, timeout=15)
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                # Slow or dropped connection: back off and try again instead of crashing.
+                wait = 2 ** attempt
+                log.warning("Network error (%s), retry %d in %ds", type(exc).__name__, attempt, wait)
+                time.sleep(wait)
+                continue
 
             if resp.status_code == 200:
                 return resp.json()

@@ -101,7 +101,19 @@ def main() -> None:
         if left <= 0:
             log.info("Daily cap of %d matches reached, stopping until tomorrow", args.daily_cap)
             return
-        fetched = run_once(client, args, min(args.max_new_matches, left))
+        # In loop mode a pass drains the whole backlog (up to the daily cap) instead of
+        # re-scanning every player after each 3,000 matches.
+        budget = left if args.loop else min(args.max_new_matches, left)
+        try:
+            fetched = run_once(client, args, budget)
+        except PermissionError:
+            raise  # bad or expired API key: retrying won't help
+        except Exception:
+            if not args.loop:
+                raise
+            log.warning("Run failed, retrying in 5 minutes")
+            time.sleep(5 * 60)
+            continue
         if not args.loop:
             return
         if fetched < 50:
