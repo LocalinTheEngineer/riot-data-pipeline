@@ -343,8 +343,99 @@ async function renderChampion(view, id) {
   );
 }
 
+// -------------------------------------------------------- pipeline page
+const STATUS = {
+  success: { icon: "✓", label: "Success" },
+  failed: { icon: "✕", label: "Failed" },
+  running: { icon: "●", label: "Running" },
+  interrupted: { icon: "!", label: "Interrupted" },
+};
+const when = (iso) => new Date(iso).toLocaleString("en-GB",
+  { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function dailyChart(container, rows) {
+  container.replaceChildren();
+  if (!rows.length) return;
+  const width = container.clientWidth || 800;
+  const height = 220;
+  const m = { top: 12, right: 8, bottom: 28, left: 44 };
+  // Cap bar width so a few days of data don't turn into slabs.
+  const right = Math.min(width - m.right, m.left + rows.length * 56);
+  const x = d3.scaleBand().domain(rows.map((r) => r.day)).range([m.left, right]).padding(0.25);
+  const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.matches)]).nice().range([height - m.bottom, m.top]);
+  const svg = d3.select(container).append("svg").attr("viewBox", `0 0 ${width} ${height}`)
+    .attr("class", "daily-svg").attr("role", "img")
+    .attr("aria-label", "Matches collected per day; the run history table below has the details.");
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.left},0)`)
+    .call(d3.axisLeft(y).ticks(4).tickSize(-(width - m.left - m.right)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`)
+    .call(d3.axisLeft(y).ticks(4).tickFormat(d3.format(",")).tickSizeOuter(0));
+  const every = Math.ceil(rows.length / 10);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height - m.bottom})`)
+    .call(d3.axisBottom(x).tickSizeOuter(0)
+      .tickValues(rows.map((r) => r.day).filter((d, i) => i % every === 0))
+      .tickFormat((d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })));
+  const r = Math.min(4, x.bandwidth() / 2);
+  svg.append("g").selectAll("path").data(rows).join("path")
+    .attr("class", "day-bar")
+    .attr("d", (d) => {
+      const x0 = x(d.day), w = x.bandwidth(), y0 = y(d.matches), y1 = y(0), h = y1 - y0;
+      const rr = Math.min(r, h);
+      return `M${x0},${y1}V${y0 + rr}Q${x0},${y0} ${x0 + rr},${y0}H${x0 + w - rr}Q${x0 + w},${y0} ${x0 + w},${y0 + rr}V${y1}Z`;
+    })
+    .append("title").text((d) => `${new Date(d.day).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}: ${fmt.format(d.matches)} matches`);
+}
+
+async function renderPipeline(view) {
+  const p = await api("/api/pipeline");
+  setHero(null);
+  $("#headline").textContent = "Pipeline health";
+  const last = p.runs.find((r) => r.state === "success");
+  $("#standfirst").innerHTML = p.runs.length
+    ? `The collector has logged <strong>${p.runs.length}</strong> runs. ` +
+      `<strong>${fmt.format(p.matches_7d)}</strong> new matches arrived in the last 7 days` +
+      (last ? `, most recently on ${when(last.finished_at)}.` : ".")
+    : "The collector hasn't run yet. Start it with: python -m src.pipeline";
+
+  const stat = (label, value, help) => el("div", {}, el("dt", { text: label }), el("dd", { text: value }),
+    help ? el("p", { class: "stat-help", text: help }) : "");
+  const chartBox = el("div", { class: "daily" });
+
+  view.replaceChildren(
+    el("dl", { class: "statline" },
+      stat("Success rate", p.success_rate === null ? "n/a" : `${Math.round(p.success_rate)}%`, "Last 30 runs"),
+      stat("Average run time", p.avg_minutes === null ? "n/a" : `${Math.round(p.avg_minutes)} min`, "Successful runs"),
+      stat("Matches, last 7 days", fmt.format(p.matches_7d)),
+      stat("Problem runs", String(p.problem_runs), "Failed or interrupted, last 30 runs"),
+    ),
+    el("section", { class: "breakdown" },
+      el("h2", { text: "Matches collected per day" }),
+      el("p", { class: "note", text: "Each run downloads at most 1,500 new matches, so busy days queue up for the next run." }),
+      chartBox),
+    el("section", { class: "breakdown runs" },
+      el("h2", { text: "Run history" }),
+      el("p", { class: "note", text: "A run still marked running after 3 hours was cut off, usually because the PC slept or the window was closed." }),
+      el("div", { class: "table-wrap" },
+        el("table", { class: "runs-table" },
+          el("thead", {}, el("tr", {},
+            ...["Run", "Status", "Started", "Duration", "New matches", "Error"].map((h) =>
+              el("th", { scope: "col", text: h, class: h === "New matches" ? "num" : "" })))),
+          el("tbody", {},
+            ...p.runs.map((r) => el("tr", {},
+              el("td", { text: String(r.id) }),
+              el("td", {}, el("span", { class: `status ${r.state}` },
+                el("span", { "aria-hidden": "true", text: STATUS[r.state].icon }), STATUS[r.state].label)),
+              el("td", { text: when(r.started_at) }),
+              el("td", { text: r.minutes === null ? "" : `${Math.round(r.minutes)} min` }),
+              el("td", { class: "num", text: fmt.format(r.matches_fetched ?? 0) }),
+              el("td", { class: "err", text: r.error ?? "" }),
+            )))))),
+  );
+  dailyChart(chartBox, p.daily);
+}
+
 // --------------------------------------------------------------- router
-const routes = { meta: renderMeta, champion: renderChampion };
+const routes = { meta: renderMeta, champion: renderChampion, pipeline: renderPipeline };
 
 function currentRoute() {
   const [, name = "", arg = ""] = location.hash.match(/^#\/?([^/]*)\/?(.*)$/) ?? [];
@@ -361,6 +452,7 @@ async function update() {
     if (a.dataset.route === route.name) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  $("#filters").hidden = route.name === "pipeline";
   const key = `${route.name}/${route.arg}`;
   if (key !== lastRoute) { lastRoute = key; window.scrollTo(0, 0); }
   try {

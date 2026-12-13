@@ -9,6 +9,9 @@
   --loss: #eb6263;
   --even: #3a425f;         /* neutral midpoint */
   --focus: #b9c7ff;
+  --good: #34c06a;          /* status colors, kept apart from the win/loss pair */
+  --warn: #e3a33b;
+  --bad: #ef5a5a;
 
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
@@ -239,6 +242,31 @@ main { padding-top: 0.5rem; }
 .breakdown-row .value { text-align: right; font: 600 var(--step-0) / 1 var(--display); }
 .games-bar { height: 0.375rem; background: var(--ink-2); border-radius: 999px; overflow: hidden; }
 .games-bar i { display: block; height: 100%; background: var(--muted); border-radius: 999px; }
+
+/* ------------------------------------------------------ pipeline page */
+.filters[hidden] { display: none; }
+.stat-help { margin: 0.25rem 0 0; color: var(--muted); font-size: var(--step--1); }
+.runs { margin-top: 3rem; }
+
+.daily-svg { display: block; width: 100%; height: auto; }
+.daily .axis text { fill: var(--muted); font: 400 12px var(--body); }
+.daily .axis path, .daily .axis line { stroke: var(--line); }
+.daily .grid line { stroke: var(--line); stroke-opacity: 0.5; }
+.daily .grid path { display: none; }
+.day-bar { fill: var(--text); opacity: 0.85; }
+.day-bar:hover { opacity: 1; }
+
+.table-wrap { overflow-x: auto; }
+.runs-table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.runs-table th { text-align: left; font-weight: 500; color: var(--muted); padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--line); }
+.runs-table td { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.runs-table td.num, .runs-table th.num { text-align: right; }
+.runs-table td.err { white-space: normal; color: var(--muted); max-width: 40ch; }
+.status { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.status.success { color: var(--good); }
+.status.failed { color: var(--bad); }
+.status.interrupted { color: var(--warn); }
+.status.running { color: var(--text); }
 
 /* -------------------------------------------------------------- movers */
 .movers { margin-bottom: 4rem; }
